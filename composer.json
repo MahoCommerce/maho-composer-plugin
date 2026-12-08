@@ -16,7 +16,7 @@
         "composer/composer": "^2.9.3",
         "api-platform/core": "^5.0",
         "friendsofphp/php-cs-fixer": "*",
-        "rector/rector": "*",
+        "rector/rector": "^2.9.4",
         "pestphp/pest": "^5"
     },
     "autoload": {
