@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "b34f41ada6ba2bb9876d870a62bac4b8",
+    "content-hash": "f0cc3a860e936518fc7ddc915a95be2e",
     "packages": [
         {
             "name": "symfony/deprecation-contracts",
@@ -2967,7 +2967,8 @@
                     "type": "github"
                 }
             ],
-            "time": "2026-12-04T09:27:29+00:00"
+            "time": "2026-12-04T09:27:29+00:00",
+            "published-time": "2026-12-04T09:28:08+00:00"
         },
         {
             "name": "phpstan/phpstan-deprecation-rules",
