@@ -409,12 +409,14 @@ final class AttributeCompiler
         }
 
         $classes = [];
+        $disabledModuleDirs = [];
 
         // Legacy code pool: app/code/{pool}/{Namespace}/{Module}/
         foreach (AutoloadRuntime::globPackages('/app/code/*/*/*', GLOB_ONLYDIR) as $moduleDir) {
             if (self::$activeModules !== null) {
                 $segments = array_slice(explode('/', $moduleDir), -2);
                 if (!isset(self::$activeModules[implode('_', $segments)])) {
+                    $disabledModuleDirs[] = $moduleDir . '/';
                     continue;
                 }
             }
@@ -428,6 +430,9 @@ final class AttributeCompiler
         unset($packages['root']);
         foreach ($packages as $info) {
             foreach (self::createClassMap($info['path']) as $class => $file) {
+                if (array_any($disabledModuleDirs, static fn(string $dir): bool => str_starts_with($file, $dir))) {
+                    continue;
+                }
                 $classes[$class] = $file;
             }
         }
