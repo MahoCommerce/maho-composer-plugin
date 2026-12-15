@@ -259,7 +259,7 @@ final class AttributeCompiler
      *
      * @return array<class-string, string>
      */
-    private static function createClassMap(string $dir, bool $skipCodePools = false): array
+    private static function createClassMap(string $dir): array
     {
         if (!is_dir($dir)) {
             return [];
@@ -273,17 +273,16 @@ final class AttributeCompiler
         // all). Anchored to the package root — not a name match at any depth — so a directory
         // deeper in the tree that happens to be named "tests" is left alone.
         $rootTestsDir = rtrim($dir, '/') . '/tests';
-        $rootCodePoolsDir = $skipCodePools ? rtrim($dir, '/') . '/app/code' : null;
         // Skip vendor/, node_modules/, and dotdirs (.git, .idea, etc.) too — these never
         // contain compilable Maho classes, and recursing into vendor/ from the project root
         // tries to autoload the plugin's own composer-plugin classes.
         $filtered = new \RecursiveCallbackFilterIterator(
             $directoryIter,
-            static function (\SplFileInfo $current) use ($rootTestsDir, $rootCodePoolsDir): bool {
+            static function (\SplFileInfo $current) use ($rootTestsDir): bool {
                 if (!$current->isDir()) {
                     return true;
                 }
-                if ($current->getPathname() === $rootTestsDir || $current->getPathname() === $rootCodePoolsDir) {
+                if ($current->getPathname() === $rootTestsDir) {
                     return false;
                 }
                 $name = $current->getFilename();
@@ -386,8 +385,6 @@ final class AttributeCompiler
      * Scans both legacy code pools (app/code/{pool}/{Namespace}/{Module}/) and
      * PSR-4 sources from installed maho-source / maho-module / magento-module packages.
      * The root package is excluded from the PSR-4 scan to avoid traversing vendor/.
-     * The PSR-4 scan skips the app/code of each package: the code pool scan already
-     * covered it, with the active-module filter.
      *
      * Later packages overwrite earlier ones so that local code pool
      * overrides take precedence over core/community classes.
@@ -415,27 +412,37 @@ final class AttributeCompiler
 
         // Legacy code pool: app/code/{pool}/{Namespace}/{Module}/
         foreach (AutoloadRuntime::globPackages('/app/code/*/*/*', GLOB_ONLYDIR) as $moduleDir) {
-            if (self::$activeModules !== null) {
-                $segments = array_slice(explode('/', $moduleDir), -2);
-                if (!isset(self::$activeModules[implode('_', $segments)])) {
-                    continue;
-                }
+            if (!self::isActiveModule(implode('_', array_slice(explode('/', $moduleDir), -2)))) {
+                continue;
             }
             foreach (self::createClassMap($moduleDir) as $class => $file) {
                 $classes[$class] = $file;
             }
         }
 
-        // PSR-4 classes: scan each installed (non-root) maho/magento package, except its app/code
+        // PSR-4 classes: scan each installed (non-root) maho/magento package in full
         $packages = AutoloadRuntime::getInstalledPackages();
         unset($packages['root']);
         foreach ($packages as $info) {
-            foreach (self::createClassMap($info['path'], skipCodePools: true) as $class => $file) {
+            foreach (self::createClassMap($info['path']) as $class => $file) {
+                if (preg_match('#/app/code/[^/]+/([^/]+)/([^/]+)/#', $file, $match) === 1
+                    && !self::isActiveModule($match[1] . '_' . $match[2])
+                ) {
+                    continue;
+                }
                 $classes[$class] = $file;
             }
         }
 
         return self::$scannedClassesCache = $classes;
+    }
+
+    /**
+     * True when $module is active in app/etc/modules/*.xml, or when no module is declared there.
+     */
+    private static function isActiveModule(string $module): bool
+    {
+        return self::$activeModules === null || isset(self::$activeModules[$module]);
     }
 
     /**
