@@ -409,11 +409,16 @@ final class AttributeCompiler
         }
 
         $classes = [];
+        $disabledModuleDirs = [];
 
         // Legacy code pool: app/code/{pool}/{Namespace}/{Module}/
         foreach (AutoloadRuntime::globPackages('/app/code/*/*/*', GLOB_ONLYDIR) as $moduleDir) {
-            if (!self::isActiveModule(implode('_', array_slice(explode('/', $moduleDir), -2)))) {
-                continue;
+            if (self::$activeModules !== null) {
+                $segments = array_slice(explode('/', $moduleDir), -2);
+                if (!isset(self::$activeModules[implode('_', $segments)])) {
+                    $disabledModuleDirs[] = $moduleDir . '/';
+                    continue;
+                }
             }
             foreach (self::createClassMap($moduleDir) as $class => $file) {
                 $classes[$class] = $file;
@@ -425,9 +430,7 @@ final class AttributeCompiler
         unset($packages['root']);
         foreach ($packages as $info) {
             foreach (self::createClassMap($info['path']) as $class => $file) {
-                if (preg_match('#/app/code/[^/]+/([^/]+)/([^/]+)/#', $file, $match) === 1
-                    && !self::isActiveModule($match[1] . '_' . $match[2])
-                ) {
+                if (array_any($disabledModuleDirs, static fn(string $dir): bool => str_starts_with($file, $dir))) {
                     continue;
                 }
                 $classes[$class] = $file;
@@ -435,14 +438,6 @@ final class AttributeCompiler
         }
 
         return self::$scannedClassesCache = $classes;
-    }
-
-    /**
-     * True when $module is active in app/etc/modules/*.xml, or when no module is declared there.
-     */
-    private static function isActiveModule(string $module): bool
-    {
-        return self::$activeModules === null || isset(self::$activeModules[$module]);
     }
 
     /**
